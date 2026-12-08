@@ -103,6 +103,11 @@ public final class ApiDtos {
             boolean enabled) {
     }
 
+    public record AppointmentSlotView(
+            LocalDateTime startAt,
+            LocalDateTime endAt) {
+    }
+
     public record AppointmentRequest(
             @NotNull UUID doctorProfileId,
             @NotNull @Future LocalDateTime startAt,

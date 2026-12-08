@@ -113,6 +113,18 @@ public class ClinicalService {
                 .stream().map(this::toView).toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<ApiDtos.MedicalRecordView> getPatientRecordsForDoctor(String email, UUID patientId) {
+        User doctor = requireUser(email, Role.DOCTOR);
+        boolean hasCareRelationship = appointmentRepository.existsByDoctor_IdAndPatient_IdAndStatusIn(
+                doctor.getId(), patientId, List.of(AppointmentStatus.SCHEDULED, AppointmentStatus.COMPLETED));
+        if (!hasCareRelationship) {
+            throw new IllegalArgumentException("Patient not found");
+        }
+        return medicalRecordRepository.findByPatient_IdOrderByCreatedAtDesc(patientId)
+                .stream().map(this::toView).toList();
+    }
+
     private ApiDtos.MedicalRecordView toView(MedicalRecord record) {
         ApiDtos.PrescriptionView prescriptionView = prescriptionRepository.findByMedicalRecord_Id(record.getId())
                 .map(prescription -> new ApiDtos.PrescriptionView(prescription.getId(),

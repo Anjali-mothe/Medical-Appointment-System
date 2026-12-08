@@ -15,7 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -72,6 +74,54 @@ public class AppointmentService {
         User doctor = requireUser(email, Role.DOCTOR);
         return appointmentRepository.findByDoctor_IdOrderByStartAtDesc(doctor.getId())
                 .stream().map(this::toView).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ApiDtos.AppointmentSlotView> getAvailableSlots(
+            UUID doctorProfileId, LocalDate from, LocalDate to) {
+        LocalDate today = LocalDate.now();
+        if (from.isBefore(today)
+                || to.isBefore(from)
+                || to.isAfter(today.plusDays(30))
+                || Duration.between(from.atStartOfDay(), to.atStartOfDay()).toDays() > 30) {
+            throw new IllegalArgumentException("Date range must be within the next 31 days");
+        }
+
+        DoctorProfile doctorProfile = doctorProfileRepository.findById(doctorProfileId)
+                .filter(DoctorProfile::isAcceptingAppointments)
+                .filter(profile -> profile.getUser().isEnabled())
+                .orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
+
+        LocalDateTime rangeStart = from.atStartOfDay();
+        LocalDateTime rangeEnd = to.plusDays(1).atStartOfDay();
+        List<Appointment> bookedAppointments = appointmentRepository
+                .findByDoctor_IdAndStatusAndStartAtLessThanAndEndAtGreaterThan(
+                        doctorProfile.getUser().getId(), AppointmentStatus.SCHEDULED, rangeEnd, rangeStart);
+        LocalDateTime now = LocalDateTime.now();
+        List<ApiDtos.AppointmentSlotView> slots = new ArrayList<>();
+
+        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+            List<DoctorAvailability> windows = availabilityRepository
+                    .findByDoctorProfile_IdAndDayOfWeekAndEnabledTrueOrderByStartTimeAsc(
+                            doctorProfileId, date.getDayOfWeek());
+            for (DoctorAvailability window : windows) {
+                int durationMinutes = window.getSlotDurationMinutes();
+                LocalDateTime windowEnd = LocalDateTime.of(date, window.getEndTime());
+                for (LocalDateTime slotStart = LocalDateTime.of(date, window.getStartTime());
+                     !slotStart.plusMinutes(durationMinutes).isAfter(windowEnd);
+                     slotStart = slotStart.plusMinutes(durationMinutes)) {
+                    LocalDateTime slotEnd = slotStart.plusMinutes(durationMinutes);
+                    LocalDateTime candidateStart = slotStart;
+                    boolean isBooked = bookedAppointments.stream().anyMatch(appointment ->
+                            candidateStart.isBefore(appointment.getEndAt())
+                                    && slotEnd.isAfter(appointment.getStartAt()));
+                    if (slotStart.isAfter(now) && !isBooked) {
+                        slots.add(new ApiDtos.AppointmentSlotView(slotStart, slotEnd));
+                    }
+                }
+            }
+        }
+        return slots;
     }
 
     @Transactional

@@ -5,6 +5,7 @@ import com.hospital.app.service.AppointmentService;
 import com.hospital.app.service.ClinicalService;
 import com.hospital.app.service.ProfileService;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -14,8 +15,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -49,6 +52,14 @@ public class DoctorController {
     @GetMapping("/{doctorProfileId}/availability")
     public List<ApiDtos.AvailabilityView> getDoctorAvailability(@PathVariable UUID doctorProfileId) {
         return profileService.getDoctorAvailability(doctorProfileId);
+    }
+
+    @GetMapping("/{doctorProfileId}/slots")
+    public List<ApiDtos.AppointmentSlotView> getAvailableSlots(
+            @PathVariable UUID doctorProfileId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return appointmentService.getAvailableSlots(doctorProfileId, from, to);
     }
 
     @GetMapping("/me/profile")
@@ -98,5 +109,12 @@ public class DoctorController {
     @GetMapping("/me/records")
     public List<ApiDtos.MedicalRecordView> getRecords(@AuthenticationPrincipal UserDetails user) {
         return clinicalService.getDoctorRecords(user.getUsername());
+    }
+
+    @GetMapping("/me/patients/{patientId}/records")
+    public List<ApiDtos.MedicalRecordView> getPatientRecords(
+            @AuthenticationPrincipal UserDetails user,
+            @PathVariable UUID patientId) {
+        return clinicalService.getPatientRecordsForDoctor(user.getUsername(), patientId);
     }
 }

@@ -55,6 +55,7 @@ public class SecurityConfig {
                 ).permitAll()
                 .requestMatchers("/api/doctors/me/**").hasRole("DOCTOR")
                 .requestMatchers(HttpMethod.GET, "/api/doctors/*/availability").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/doctors/*/slots").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/doctors", "/api/doctors/*").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/patients/me/**").hasRole("PATIENT")

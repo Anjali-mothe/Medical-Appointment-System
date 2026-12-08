@@ -1,6 +1,7 @@
 package com.hospital.app.controller;
 
 import com.hospital.app.dto.ApiDtos;
+import com.hospital.app.service.AppointmentService;
 import com.hospital.app.service.ClinicalService;
 import com.hospital.app.service.ProfileService;
 import jakarta.validation.Valid;
@@ -22,10 +23,20 @@ public class PatientController {
 
     private final ProfileService profileService;
     private final ClinicalService clinicalService;
+    private final AppointmentService appointmentService;
 
-    public PatientController(ProfileService profileService, ClinicalService clinicalService) {
+    public PatientController(
+            ProfileService profileService,
+            ClinicalService clinicalService,
+            AppointmentService appointmentService) {
         this.profileService = profileService;
         this.clinicalService = clinicalService;
+        this.appointmentService = appointmentService;
+    }
+
+    @GetMapping("/appointments")
+    public List<ApiDtos.AppointmentView> getAppointments(@AuthenticationPrincipal UserDetails user) {
+        return appointmentService.getPatientAppointments(user.getUsername());
     }
 
     @GetMapping("/profile")
